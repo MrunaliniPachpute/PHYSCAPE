@@ -1,19 +1,23 @@
+import pandas as pd
+
+from core.model_training import model_supports_features
+
+
 def predict_record(model_result, record):
     if not model_result:
-        count = record.get("occupancy_count_if_available")
-        if count is not None:
-            if count <= 0:
-                return "Empty", 1.0
-            if count == 1:
-                return "Low", 1.0
-            if count <= 3:
-                return "Medium", 1.0
-            return "High", 1.0
-        return "Empty", 0.0
+        return None, None
+    if not model_supports_features(model_result) or not set(
+        model_result["feature_names"]
+    ).issubset(record):
+        raise ValueError("The trained model does not support this CSI feature schema.")
     names = model_result["feature_names"]
-    X = [[record.get(name, 0) or 0 for name in names]]
+    X = pd.DataFrame([[record.get(name) for name in names]], columns=names)
     pipeline = model_result["pipeline"]
     prediction = pipeline.predict(X)[0]
-    probabilities = pipeline.predict_proba(X)[0]
-    confidence = float(max(probabilities))
+    classifier = pipeline.named_steps["classifier"]
+    if hasattr(classifier, "predict_proba"):
+        probabilities = pipeline.predict_proba(X)[0]
+        confidence = float(max(probabilities))
+    else:
+        confidence = None
     return str(prediction), confidence

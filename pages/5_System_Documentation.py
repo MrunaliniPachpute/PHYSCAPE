@@ -19,7 +19,8 @@ Occupancy counts, RSSI, and zone-level confidence are omitted when not available
 - No ESP32 or Raspberry Pi is connected.
 - WiMANS environment and occupant annotations are not reliable zone ground truth.
 - Phase and RSSI are only shown when present in source data.
-- Accuracy is reported only from the actual evaluation split.
+- Evaluation metrics are calculated from held-out predictions; live replay results are separate.
+- The generated 90-record synthetic CSI set is demonstration data, not Wi-Fi measurements.
 """)
 with tab2:
     st.markdown("""
@@ -31,6 +32,13 @@ with tab2:
 5. In Live CSI Data Monitor, select `data/raw/dataset` and confirm CSI files and label matches are nonzero before starting real replay.
 
 The application reads only `.npy` and `.mat` CSI inputs and never processes the accompanying video. Annotation-only records are not treated as signal measurements.
+
+### Synthetic pipeline demonstration
+Run `python -m core.synthetic_dataset` from the project root to create exactly 90 small amplitude files in `data/raw/dataset/wifi_csi/amp/`. The command matches 90 distinct annotation IDs and records their SHA-256 hashes and synthetic provenance in `data/raw/dataset/synthetic_csi_manifest.json`.
+
+These are **SYNTHETIC CSI DATA – NOT REAL WIFI MEASUREMENTS**. The loader-compatible files contain 128 amplitude values (`float32`) each; no phase data is fabricated and the original annotation CSV is not modified. Select **Synthetic Demonstration Dataset** explicitly to train or replay these samples. Real mode never consumes manifest-marked files.
+
+Synthetic evaluation holds out annotation recording groups, reports metrics from test predictions, and should not be interpreted as real-world accuracy. Live prediction charts update from records processed by the same preprocessing and feature extraction code, independently of the held-out evaluation.
 """)
 with tab3:
     st.markdown("Set environment variables before launching:")

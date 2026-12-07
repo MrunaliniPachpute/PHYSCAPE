@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
-from config import DATASET_DIR, DATABASE_PATH, MODEL_DIR, ZONES
+from config import DATASET_DIR, MODEL_DIR, ZONES
 from core.data_loader import inspect_dataset
 from core.model_training import load_model
 
@@ -28,17 +30,31 @@ st.markdown(
 )
 
 
-@st.cache_data(ttl=120)
-def cached_dataset_inspection(dataset_dir):
+@st.cache_data(ttl=30)
+def cached_dataset_inspection(dataset_dir, _annotation_mtime, _manifest_mtime):
     return inspect_dataset(dataset_dir)
 
 
+def _file_mtime(path):
+    try:
+        return Path(path).stat().st_mtime_ns
+    except OSError:
+        return None
+
+
 def render_home():
-    inspection = cached_dataset_inspection(str(DATASET_DIR))
+    inspection = cached_dataset_inspection(
+        str(DATASET_DIR),
+        _file_mtime(DATASET_DIR / "annotation.csv"),
+        _file_mtime(DATASET_DIR / "synthetic_csi_manifest.json"),
+    )
     records = st.session_state.get("live_records", pd.DataFrame())
     model_path = MODEL_DIR / "physcape_rf.joblib"
     model = load_model(model_path)
-    selected_source = st.session_state.get("source_mode", "Real Dataset Replay")
+    selected_source = st.session_state.get(
+        "selected_replay_source",
+        "Real Dataset Replay",
+    )
 
     st.markdown(
         """
@@ -55,8 +71,12 @@ def render_home():
     st.caption("Software prototype • No ESP32/Raspberry Pi sensors are connected")
     st.divider()
 
-    if inspection["usable_records"]:
-        dataset_status = f"{inspection['usable_records']:,} CSI records ready"
+    if inspection["synthetic_matched_records"]:
+        dataset_status = (
+            f"{inspection['synthetic_matched_records']:,} synthetic demo CSI records"
+        )
+    elif inspection["real_matched_records"]:
+        dataset_status = f"{inspection['real_matched_records']:,} genuine CSI matches"
     elif inspection["annotation_available"]:
         dataset_status = f"{inspection['record_count']:,} labels; no CSI files"
     else:
@@ -88,6 +108,11 @@ def render_home():
     with left:
         st.subheader("Current data status")
         st.write(f"**Selected source:** {selected_source}")
+        st.write(
+            f"**Dataset provenance:** {inspection['provenance']} · "
+            f"real matches {inspection['real_matched_records']:,} · "
+            f"synthetic matches {inspection['synthetic_matched_records']:,}"
+        )
         st.write(f"**Latest occupancy:** {latest_class}")
         st.write(f"**Latest records in this session:** {len(records):,}")
         if inspection["error"]:
