@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+physcape.sqlite3
+physcape.sqlite3-*
+models/*.joblib
+data/raw/*
+data/processed/*
